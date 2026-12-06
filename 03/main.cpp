@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <iostream>
 #include <vector>
 
@@ -12,14 +13,17 @@ int main() {
     int squares = 0;
     for (int i = 0; i < m.size(); i++) {
         for (int j = 0; j < m[i].size(); j++) {
-            if (m[i][j] == '.') continue;
-            for (int k = 1; k < min(m.size(), m[i].size()) - max(i, j); k++) {
-                if (m[i + k][j] == '#' && m[i][j + k] == '#' && m[i + k][j + k] == '#') {
-                    // cerr << "Square at: " << i << "," << j << " " <<
-                    //     (i + k) << "," << j << " " <<
-                    //     i << "," << (j + k) << " " <<
-                    //     (i + k) << "," << (j + k) << " " << endl;
-                    ++squares;
+            for (int k = 1; k < min(m.size(), m[i].size()) - max(i, j); ++k) {
+                for (int rot = 0; rot < k; ++rot) {
+                    if (m[i][j + rot] == '#' && m[i + rot][j + k] == '#' &&
+                        m[i + k - rot][j] == '#' && m[i + k][j + k - rot] == '#') {
+                        // cerr << i << "," << (j + rot) << " "
+                            // << (i + rot) << "," << (j + k) << " "
+                            // << (i + k - rot) << "," << (j) << " "
+                            // << (i + k) << "," << (j + k - rot) << endl;
+                        // cerr << i << "-" << j << "-" << k << "-" << rot << endl;
+                        ++squares;
+                    }
                 }
             }
         }
