@@ -32,5 +32,12 @@ int main() {
 
     cout << vals[0].first * vals[1].first * vals[2].first << endl;
 
+    size_t x = 1;
+    for (int i = 0; i < 3; ++i) {
+        x *= vals.back().first;
+        vals.pop_back();
+    }
+    cout << x << endl;
+
     return 0;
 }
