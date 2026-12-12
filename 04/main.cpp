@@ -1,10 +1,12 @@
 #include <iostream>
 #include <vector>
 #include <set>
+#include <map>
+#include <algorithm>
 
 using namespace std;
 
-// string colors = "roygbv";
+string colors = "roygbv";
 
 int pattern_instr(const string& s, int max = numeric_limits<int>::max()) {
     for (int i = 1; i < s.size(); i++) {
@@ -44,22 +46,51 @@ int least_instr(string s, const std::ranges::range auto& dict, int pos = 0, int 
 
 int main() {
     string barcode;
-    int result = 0;
-    while (cin >> barcode) {
-        set<char> dict { barcode.begin(), barcode.end() };
-        dict.extract('?');
-        if (dict.empty()) dict.insert('r');
-
-        cout << "barcode: " << barcode << endl;
-        cout << "dict: ";
-        for (auto d : dict) { cout << d; }
-        cout << endl;
-        int instr = least_instr(barcode, dict);
-        cout << instr << endl;
-        result += instr;
+    char c;
+    set<char> dict;
+    while (cin.get(c)) {
+        if (c == '\n') continue;
+        barcode += c;
+        dict.insert(c);
     }
 
-    cout << result << endl;
+    vector pattern { barcode.size(), map<char, int>{} };
+    for (int i = 0; i < barcode.length(); i++) {
+        set<char> possibles;
+
+        // ID possibilities
+        if (barcode[i] != '?') {
+            possibles.insert(barcode[i]);
+        } else {
+            for (int j = i * 2; j < barcode.length(); j += i) {
+                if (barcode[j] != '?') {
+                    possibles.insert(barcode[j]);
+                }
+            }
+            if (possibles.empty()) {
+                possibles = { colors.begin(), colors.end() };
+            }
+        }
+
+        // Clean record
+        if (pattern[i].empty()) {
+            for (auto p : possibles) {
+                pattern[i][p] = i;
+            }
+            continue;
+        }
+
+        // Pruning
+        ranges::remove_if(pattern[i], [&possibles](auto& ptr) {
+           return !possibles.contains(ptr.first);
+        });
+
+        // cout << barcode[i] << ": ";
+        // for (auto c : pattern.back()) {
+        //     cout << c << " ";
+        // }
+        // cout << endl;
+    }
 
     return 0;
 }
