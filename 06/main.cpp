@@ -7,8 +7,12 @@
 #include <set>
 #include <sstream>
 #include <vector>
+#include <cmath>
+#include <queue>
 
 using namespace std;
+
+using adjacency_list_t = map<int, set<int>>;
 
 int to_int(auto split_element) {
     int n;
@@ -18,9 +22,29 @@ int to_int(auto split_element) {
     return n;
 }
 
+map<int, int> dfs_sp(const adjacency_list_t& adjacency_list, int start_node) {
+    set<int> explored;
+    queue<pair<int, int>> to_explore;
+    auto paths = adjacency_list | views::transform([](const auto& p) { return make_pair(p.first, -1); }) | ranges::to<map<int, int>>();
+    to_explore.emplace(start_node, 0);
+    explored.insert(start_node);
+    while (!to_explore.empty()) {
+        auto [node, length] = to_explore.front();
+        to_explore.pop();
+        paths[node] = length;
+        for (const auto& neighbour : adjacency_list.at(node)) {
+            if (!explored.contains(neighbour)) {
+                explored.insert(neighbour);
+                to_explore.emplace(neighbour, length + 1);
+            }
+        }
+    }
+    return paths;
+}
+
 int main() {
     cerr << "Parsing..." << endl;
-    map<int, set<int>> adjacency_list;
+    adjacency_list_t adjacency_list;
     string s;
     while (getline(cin, s)) {
         auto split_v = s | views::split('-');
@@ -36,48 +60,70 @@ int main() {
                 }
     }
 
-    cerr << "DFSing..." << endl;
-    map<int, map<int, int>> paths;
-    for (int path_node : adjacency_list | views::transform([&](auto part) { return part.first; })) {
-        cerr << "\t" << path_node << "/" << adjacency_list.size() << endl;
-        vector<pair<int, int>> nodes_to_explore = { {path_node, 1} };
-        set<int> explored_nodes;
-        if (!paths.contains(path_node)) paths[path_node] = { { path_node, 0 } };
-        while (!nodes_to_explore.empty()) {
-            auto [node, current_path_length] = nodes_to_explore.back();
-            nodes_to_explore.pop_back();
-            explored_nodes.insert(node);
+    cerr << "Number of elements: " << adjacency_list.size() << endl;
+    cerr << "Side: " << std::sqrt(adjacency_list.size()) << endl;
+    cerr << "Number of corners: " << ranges::distance(adjacency_list | views::filter([](const auto& p) { return p.second.size() == 2; })) << endl;
+    cerr << "Number of side / 4: " << ranges::distance(adjacency_list | views::filter([](const auto& p) { return p.second.size() == 3; })) / 4 << endl;
 
-            for (int neighbor : adjacency_list[node]) {
-                paths[path_node][neighbor] = paths[path_node].contains(neighbor) ?
-                    min(current_path_length, paths[path_node][neighbor]) :
-                    current_path_length;
-                if (!explored_nodes.contains(neighbor)) nodes_to_explore.push_back({ neighbor, current_path_length + 1});
-            }
+    auto corners = adjacency_list |
+        views::filter([](const auto& p) { return p.second.size() == 2; }) |
+        views::transform([&](const auto& p) { return dfs_sp(adjacency_list, p.first); }) |
+        ranges::to<vector>();
+
+    for (const auto& p : corners[0]) {
+        if (corners[1].at(p.first) == p.second &&
+            corners[2].at(p.first) == p.second &&
+            corners[3].at(p.first) == p.second) {
+            cerr << p.first << " (degree=" << adjacency_list[p.first].size() << ")" << endl;
         }
     }
 
-    cerr << "Side calculation..." << endl;
-    int side = [&]() {
-        auto corners = adjacency_list |
-                   views::filter([](const auto &p) { return p.second.size() == 2; }) |
-                   views::transform([](const auto &p) { return p.first; }) |
-                   ranges::to<vector<int> >();
-        if (paths[corners[0]][corners[1]] == paths[corners[0]][corners[2]]) return paths[corners[0]][corners[1]];
-        if (paths[corners[0]][corners[2]] == paths[corners[0]][corners[3]]) return paths[corners[0]][corners[2]];
-        return paths[corners[0]][corners[3]];
-    }();
-
-    cerr << "Identifying center..." << endl;
-    for (auto alp : adjacency_list) {
-        if (adjacency_list[alp.first].size() != 4) continue; // Investigate only central
-        size_t d = ranges::distance(paths[alp.first] |
-            views::filter([&](const auto& p) { return adjacency_list[p.first].size() == 3 && p.second == side / 2; }));
-        if (d == 4) {
-            cout << alp.first << endl;
-            break;
-        }
-    }
+    // cerr << "DFSing..." << endl;
+    // int min_max_path = numeric_limits<int>::max();
+    // int center_node = -1;
+    // for (auto p : adjacency_list) {
+    //     if (p.first != 1016) continue;
+    //
+    //     map<int, int> paths;
+    //
+    //     if (p.second.size() != 4) continue;
+    //     set<int> explored;
+    //     vector to_explore{ make_pair(p.first, 0) };
+    //     int max_path = 0;
+    //     while (!to_explore.empty()) {
+    //         auto [node_from, path_length] = to_explore.back();
+    //         paths[node_from] = path_length;
+    //         if (p.first == 1016 && path_length == 573) {
+    //             cerr << node_from << endl;
+    //         }
+    //         if (path_length > max_path) {
+    //             max_path = path_length;
+    //         }
+    //         to_explore.pop_back();
+    //         explored.insert(node_from);
+    //         for (auto node_to : adjacency_list[node_from]) {
+    //             if (explored.contains(node_to)) continue;
+    //             to_explore.emplace_back(node_to, path_length + 1);
+    //         }
+    //     }
+    //     // cerr << p.first << " - " << max_path << endl;
+    //     if (max_path < min_max_path) {
+    //         min_max_path = max_path;
+    //         center_node = p.first;
+    //     }
+    //
+    //     // map<int, int> count_by_len;
+    //     // for (const auto& p : paths) {
+    //     //     count_by_len[p.second] = count_by_len.contains(p.second) ? count_by_len[p.second] + 1 : 1;
+    //     // }
+    //     // for (const auto& pp : count_by_len) {
+    //     //     cerr << pp.first << " - " << pp.second << endl;
+    //     // }
+    // }
+    //
+    //
+    //
+    // cout << center_node << endl;
 
     return 0;
 }
