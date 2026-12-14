@@ -38,6 +38,10 @@ struct Shift : Coords {
     }
 
     virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
+        if (!nodes.contains(dependencies[0])) {
+            cerr << "Can't find " << dependencies[0] << endl;
+            exit(1);
+        }
         auto [ox, oy] = nodes.at(dependencies[0])->resolve(nodes);
         return make_pair(ox + x, oy + y);
     }
@@ -49,9 +53,57 @@ struct Between : Node {
     }
 
     virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
+        if (!nodes.contains(dependencies[0])) {
+            cerr << "Can't find " << dependencies[0] << endl;
+            exit(1);
+        }
         auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
+        if (!nodes.contains(dependencies[1])) {
+            cerr << "Can't find " << dependencies[1] << endl;
+            exit(1);
+        }
         auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
         return make_pair((x1 + x2) / 2, (y1 + y2) / 2);
+    }
+};
+
+struct After : Node {
+    After(initializer_list<string> dependencies) : Node(dependencies) {
+        assert(dependencies.size() == 2);
+    }
+
+    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
+        if (!nodes.contains(dependencies[0])) {
+            cerr << "Can't find " << dependencies[0] << endl;
+            exit(1);
+        }
+        auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
+        if (!nodes.contains(dependencies[1])) {
+            cerr << "Can't find " << dependencies[1] << endl;
+            exit(1);
+        }
+        auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
+        return make_pair(x2 + (x2 - x1), y2 + (y2 - y1));
+    }
+};
+
+struct Before : Node {
+    Before(initializer_list<string> dependencies) : Node(dependencies) {
+        assert(dependencies.size() == 2);
+    }
+
+    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
+        if (!nodes.contains(dependencies[0])) {
+            cerr << "Can't find " << dependencies[0] << endl;
+            exit(1);
+        }
+        auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
+        if (!nodes.contains(dependencies[1])) {
+            cerr << "Can't find " << dependencies[1] << endl;
+            exit(1);
+        }
+        auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
+        return make_pair(x1 - (x2 - x1), y1 - (y2 - y1));
     }
 };
 
@@ -84,6 +136,12 @@ int main() {
                 assert(is == "and");
                 getline(cin, id2);
                 nodes[id] = make_unique<Between>(initializer_list{id1, id2});
+                if (!nodes.contains((id2))) {
+                    nodes[id2] = make_unique<After>(initializer_list{id1, id});
+                }
+                if (!nodes.contains((id1))) {
+                    nodes[id1] = make_unique<Before>(initializer_list{id, id2});
+                }
                 break;
 
             case '+':
@@ -96,6 +154,9 @@ int main() {
                 assert(is == "from");
                 getline(cin, id1);
                 nodes[id] = make_unique<Shift>(initializer_list{id1}, x, y);
+                if (!nodes.contains((id1))) {
+                    nodes[id1] = make_unique<Shift>(initializer_list{id}, x * -1, y * -1);
+                }
                 break;
 
             default:
@@ -103,8 +164,14 @@ int main() {
         }
     }
 
-    auto [x, y] = nodes.at("SHOVEL")->resolve(nodes);
-    cout << x << ',' << y << endl;
+    for (string s : {"SHOVEL", "X"}) {
+        if (!nodes.contains(s)) {
+            cerr << "Can't find " << s << endl;
+            exit(1);
+        }
+        auto [x, y] = nodes.at(s)->resolve(nodes);
+        cout << s << ": " << x << ',' << y << endl;
+    }
 
     return 0;
 }
