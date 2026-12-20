@@ -15,101 +15,161 @@ using namespace std;
 
 struct Node {
     vector<string> dependencies;
-    Node(initializer_list<string> dependencies) : dependencies(dependencies) {}
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) = 0;
+    string name;
+    Node(initializer_list<string> dependencies, const string &name) : dependencies(dependencies), name(name) {}
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) = 0;
 };
 
 struct Coords : Node {
     int x;
     int y;
-    Coords(int x, int y) : Node({}), x(x), y(y) {
+    Coords(int x, int y, const string &name) : Node({}, name), x(x), y(y) {
         assert(dependencies.size() == 0);
     }
 
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) {
         return make_pair(x, y);
     }
 };
 
 struct Shift : Coords {
-    Shift(initializer_list<string> dependencies, int x, int y) : Coords(x, y) {
+    Shift(initializer_list<string> dependencies, int x, int y, const string &name) : Coords(x, y, name) {
         Node::dependencies = dependencies;
         assert(dependencies.size() == 1);
     }
 
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
-        if (!nodes.contains(dependencies[0])) {
-            cerr << "Can't find " << dependencies[0] << endl;
-            exit(1);
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) {
+        if (names.contains(name)) throw logic_error("Can't do");
+        names.insert(name);
+        for (auto& dependency_option : nodes.at(dependencies[0])) {
+            try {
+                auto [ox, oy] = dependency_option->resolve(nodes, names);
+                names.erase(name);
+                return make_pair(ox + x, oy + y);
+            } catch (const logic_error& e) {}
         }
-        auto [ox, oy] = nodes.at(dependencies[0])->resolve(nodes);
-        return make_pair(ox + x, oy + y);
+        cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[0] << " from " << name << " at all" << endl;
+
+        names.erase(name);
+
+        throw logic_error("No way - " + name);
     }
 };
 
 struct Between : Node {
-    Between(initializer_list<string> dependencies) : Node(dependencies) {
+    Between(initializer_list<string> dependencies, const string &name) : Node(dependencies, name) {
         assert(dependencies.size() == 2);
     }
 
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
-        if (!nodes.contains(dependencies[0])) {
-            cerr << "Can't find " << dependencies[0] << endl;
-            exit(1);
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) {
+        if (names.contains(name)) throw logic_error("Can't do");
+        names.insert(name);
+
+        pair<int, int> p1;
+        bool found_p1 = false;
+        for (auto& dependency_option : nodes.at(dependencies[0])) {
+            try {
+                p1 = dependency_option->resolve(nodes, names);
+                found_p1 = true;
+            } catch (const logic_error& e) {}
         }
-        auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
-        if (!nodes.contains(dependencies[1])) {
-            cerr << "Can't find " << dependencies[1] << endl;
-            exit(1);
+
+        if (found_p1) {
+            for (auto& dependency_option : nodes.at(dependencies[1])) {
+                try {
+                    auto [x2, y2] = dependency_option->resolve(nodes, names);
+                    names.erase(name);
+                    return make_pair((p1.first + x2) / 2, (p1.second + y2) / 2);
+                } catch (const logic_error& e) {}
+            }
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[1] << " from " << name << " at all" << endl;
+        } else {
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[0] << " from " << name << " at all" << endl;
         }
-        auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
-        return make_pair((x1 + x2) / 2, (y1 + y2) / 2);
+
+        names.erase(name);
+
+        throw logic_error("No way - " + name);
     }
 };
 
 struct After : Node {
-    After(initializer_list<string> dependencies) : Node(dependencies) {
+    After(initializer_list<string> dependencies, const string &name) : Node(dependencies, name) {
         assert(dependencies.size() == 2);
     }
 
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
-        if (!nodes.contains(dependencies[0])) {
-            cerr << "Can't find " << dependencies[0] << endl;
-            exit(1);
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) {
+        if (names.contains(name)) throw logic_error("Can't do");
+        names.insert(name);
+
+        pair<int, int> p1;
+        bool found_p1 = false;
+        for (auto& dependency_option : nodes.at(dependencies[0])) {
+            try {
+                p1 = dependency_option->resolve(nodes, names);
+                found_p1 = true;
+            } catch (const logic_error& e) {}
         }
-        auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
-        if (!nodes.contains(dependencies[1])) {
-            cerr << "Can't find " << dependencies[1] << endl;
-            exit(1);
+
+        if (found_p1) {
+            for (auto& dependency_option : nodes.at(dependencies[1])) {
+                try {
+                    auto [x2, y2] = dependency_option->resolve(nodes, names);
+                    names.erase(name);
+                    return make_pair(x2 + (x2 - p1.first), y2 + (y2 - p1.second));
+                } catch (const logic_error& e) {}
+            }
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[1] << " from " << name << " at all" << endl;
+        } else {
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[0] << " from " << name << " at all" << endl;
         }
-        auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
-        return make_pair(x2 + (x2 - x1), y2 + (y2 - y1));
+
+        names.erase(name);
+
+        throw logic_error("No way - " + name);
     }
 };
 
 struct Before : Node {
-    Before(initializer_list<string> dependencies) : Node(dependencies) {
+    Before(initializer_list<string> dependencies, const string &name) : Node(dependencies, name) {
         assert(dependencies.size() == 2);
     }
 
-    virtual pair<int, int> resolve(const map<string, unique_ptr<Node>>& nodes) {
-        if (!nodes.contains(dependencies[0])) {
-            cerr << "Can't find " << dependencies[0] << endl;
-            exit(1);
+    virtual pair<int, int> resolve(const map<string, vector<unique_ptr<Node>>> &nodes, set<string> &names) {
+        if (names.contains(name)) throw logic_error("Can't do");
+        names.insert(name);
+
+        pair<int, int> p1;
+        bool found_p1 = false;
+        for (auto& dependency_option : nodes.at(dependencies[0])) {
+            try {
+                p1 = dependency_option->resolve(nodes, names);
+                found_p1 = true;
+            } catch (const logic_error& e) {}
         }
-        auto [x1, y1] = nodes.at(dependencies[0])->resolve(nodes);
-        if (!nodes.contains(dependencies[1])) {
-            cerr << "Can't find " << dependencies[1] << endl;
-            exit(1);
+
+        if (found_p1) {
+            for (auto& dependency_option : nodes.at(dependencies[1])) {
+                try {
+                    auto [x2, y2] = dependency_option->resolve(nodes, names);
+                    names.erase(name);
+                    return make_pair(p1.first - (x2 - p1.first), p1.second - (y2 - p1.second));
+                } catch (const logic_error& e) {}
+            }
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[1] << " from " << name << " at all" << endl;
+        } else {
+            cerr << string(names.size(), ' ') << "Couldn't resolve " << dependencies[0] << " from " << name << " at all" << endl;
         }
-        auto [x2, y2] = nodes.at(dependencies[1])->resolve(nodes);
-        return make_pair(x1 - (x2 - x1), y1 - (y2 - y1));
+
+        names.erase(name);
+
+        throw logic_error("No way - " + name);
     }
 };
 
 int main() {
     string id;
-    map<string, unique_ptr<Node>> nodes;
+    map<string, vector<unique_ptr<Node>>> nodes;
     while (getline(cin, id, ' ')) {
         string is;
         getline(cin, is, ' ');
@@ -117,6 +177,11 @@ int main() {
 
         int x, y;
         string id1, id2;
+
+        if (id == "SHOVEL" || id == "TKNC") {
+            int a1 = 1;
+        }
+
         switch (cin.peek()) {
             case 'a': // at
                 getline(cin, is, ' ');
@@ -125,7 +190,8 @@ int main() {
                 assert(cin.get() == ',');
                 cin >> y;
                 assert(cin.get() == '\n');
-                nodes[id] = make_unique<Coords>(x, y);
+                if (!nodes.contains(id)) nodes[id] = vector<unique_ptr<Node>>();
+                nodes.at(id).push_back(make_unique<Coords>(x, y, id));
                 break;
 
             case 'b': // between
@@ -135,13 +201,14 @@ int main() {
                 getline(cin, is, ' ');
                 assert(is == "and");
                 getline(cin, id2);
-                nodes[id] = make_unique<Between>(initializer_list{id1, id2});
-                if (!nodes.contains((id2))) {
-                    nodes[id2] = make_unique<After>(initializer_list{id1, id});
-                }
-                if (!nodes.contains((id1))) {
-                    nodes[id1] = make_unique<Before>(initializer_list{id, id2});
-                }
+
+                if (!nodes.contains(id)) nodes[id] = vector<unique_ptr<Node>>();
+                nodes.at(id).push_back(make_unique<Between>(initializer_list{id1, id2}, id));
+                if (!nodes.contains(id2)) nodes[id2] = vector<unique_ptr<Node>>();
+                nodes.at(id2).push_back(make_unique<After>(initializer_list{id1, id}, id2));
+                if (!nodes.contains(id1)) nodes[id1] = vector<unique_ptr<Node>>();
+                nodes.at(id1).push_back(make_unique<Before>(initializer_list{id, id2}, id1));
+
                 break;
 
             case '+':
@@ -153,10 +220,10 @@ int main() {
                 getline(cin, is, ' ');
                 assert(is == "from");
                 getline(cin, id1);
-                nodes[id] = make_unique<Shift>(initializer_list{id1}, x, y);
-                if (!nodes.contains((id1))) {
-                    nodes[id1] = make_unique<Shift>(initializer_list{id}, x * -1, y * -1);
-                }
+                if (!nodes.contains(id)) nodes[id] = vector<unique_ptr<Node>>();
+                nodes.at(id).push_back(make_unique<Shift>(initializer_list{id1}, x, y, id));
+                if (!nodes.contains(id1)) nodes[id1] = vector<unique_ptr<Node>>();
+                nodes.at(id1).push_back(make_unique<Shift>(initializer_list{id}, x * -1, y * -1, id1));
                 break;
 
             default:
@@ -164,12 +231,15 @@ int main() {
         }
     }
 
-    for (string s : {"SHOVEL", "X"}) {
+    // for (string s : {"SHOVEL", "X"}) {
+    for (string s : {"X"}) {
         if (!nodes.contains(s)) {
             cerr << "Can't find " << s << endl;
             exit(1);
         }
-        auto [x, y] = nodes.at(s)->resolve(nodes);
+        assert(nodes.at(s).size() == 1);
+        set<string> node_names;
+        auto [x, y] = nodes.at(s).front()->resolve(nodes, node_names);
         cout << s << ": " << x << ',' << y << endl;
     }
 
